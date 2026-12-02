@@ -1,0 +1,145 @@
+{% extends "aplicatie_echip_audio/baza.html" %}
+{% load static %}
+{% block titlu %}
+    <title>{% if categorie %}{{ categorie.nume }}{% else %}Produse{% endif %}</title>
+{% endblock %}
+{% block content %}
+    {% if categorie %}
+        <div class="header-categorie" style="border-color: {{ categorie.culoare }};">
+            {% if categorie.sigla %}
+                <img src="{{ categorie.sigla.url }}" alt="{{ categorie.nume }}" class="header-categorie-sigla" style="background-color: {{ categorie.culoare }};">
+            {% endif %}
+            <div class="header-categorie-info">
+                <h1>{{ categorie.nume }}</h1>
+                {% if categorie.descriere %}
+                    <p>{{ categorie.descriere }}</p>
+                {% endif %}
+            </div>
+        </div>
+    {% else %}
+        <h1>Produse</h1>
+    {% endif %}
+
+    <div class="bara-sortare">
+        <span class="sort-titlu">Sortează după:</span>
+        {% for item in linkuri_sortare %}
+            <div class="grup-sortare">
+                <span>{{ item.eticheta }}:</span>
+                <a  href="{{ item.url_asc }}"
+                    class="btn-sort-dir{% if item.activ_asc %} btn-sort-activ{% endif %}"
+                    title="Sortare ascendentă după {{ item.eticheta }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" class="sort-svg" stroke-width="4">
+                            <path d="m4 12 1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8z"/>
+                        </svg>
+                </a>
+                <a  href="{{ item.url_desc }}"
+                    class="btn-sort-dir{% if item.activ_desc %} btn-sort-activ{% endif %}"
+                    title="Sortare descendentă după {{ item.eticheta }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" class="sort-svg" stroke-width="4">
+                            <path d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z"/>
+                        </svg>
+                </a>
+            </div>
+        {% endfor %}
+        {% if coloana_activa or eroare_sortare or taguri_active %}
+            <a href="{{ request.path }}" class="btn-resetare">Resetează</a>
+        {% endif %}
+    </div>
+
+    {% if butoane_taguri_active %}
+        <div class="filtru-tag-activ">
+            <span>Taguri active:</span>
+            {% for btn in butoane_taguri_active %}
+                <a href="{{ btn.url }}" class="btn-tag-activ" title="Elimină tagul {{ btn.nume }}">
+                    #{{ btn.nume }} <span class="tag-x">&times;</span>
+                </a>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if eroare_sortare %}
+        <p class="eroare">{{ eroare_sortare }}</p>
+    {% endif %}
+
+    {% if eroare_paginare %}
+        <p class="eroare">{{ eroare_paginare }}</p>
+        <p><a href="{{ request.path }}" class="btn-resetare">Înapoi la pagina 1</a></p>
+    {% endif %}
+
+    {% if pagina %}
+        {% if pagina.paginator.count > 0 %}
+            <p class="info-paginare">
+                Se afișează produsele între {{ pagina.start_index }} și {{ pagina.end_index }} din totalul de {{ pagina.paginator.count }} produse.
+            </p>
+            <div class="paginare-bara">
+                {% if pagina.has_previous %}
+                    <a href="{{ url_pagina_anterioara }}" class="btn-paginare">Pag. ant.</a>
+                {% endif %}
+                <span class="paginare-info">Pag. {{ pagina.number }} din {{ pagina.paginator.num_pages }}</span>
+                {% if pagina.has_next %}
+                    <a href="{{ url_pagina_urmatoare }}" class="btn-paginare">Pag. urm.</a>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <div class="grid-produse">
+            {% for produs in pagina.object_list %}
+                <div class="chenar-produs{% if produs.este_stoc_limitat %} chenar-stoc-limitat{% elif produs.este_stoc_epuizat %} chenar-stoc-epuizat{% endif %}">
+                    <div class="lista_etichete">
+                        <a href="{% url 'categorie' produs.categorie.nume %}" class="eticheta-categorie" style="background-color: {{ produs.categorie.culoare }};">
+                            {% if produs.categorie.sigla %}
+                                <img src="{{ produs.categorie.sigla.url }}" alt="{{ produs.categorie.nume }}" class="sigla-categorie">
+                            {% endif %}
+                            {{ produs.categorie.nume }}
+                        </a>
+                    </div>
+                    <div class="imagine-container">
+                        {% if produs.poza %}
+                            <img src="{{ produs.poza.url }}" alt="{{ produs.brand.nume }} {{ produs.model }}">
+                        {% else %}
+                            <img src="{% static 'imagini/imagine_indisponibila.png' %}" alt="Imagine indisponibilă">
+                        {% endif %}
+                    </div>
+                    <h2><a href="{{ produs.get_absolute_url }}">{{ produs.brand.nume }} {{ produs.model }}</a></h2>
+                    {% if produs.este_stoc_epuizat %}
+                        <div class="badge-stoc-epuizat">Stoc epuizat</div>
+                    {% elif produs.este_stoc_limitat %}
+                        <div class="badge-stoc-limitat">Stoc limitat! ({{ produs.stoc }} buc.)</div>
+                    {% endif %}
+                    {% if produs.taguri_linkuri %}
+                        <div class="lista-taguri">
+                            {% for tag, url_tag, este_activ in produs.taguri_linkuri %}
+                                <a href="{{ url_tag }}" class="eticheta-tag{% if este_activ %} eticheta-tag-activ{% endif %}">
+                                    #{{ tag }}
+                                </a>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="footer-chenar">
+                        {% if produs.pret_redus %}
+                            <span class="pret-vechi">{{ produs.pret }} lei</span>
+                            <strong class="pret-nou">{{ produs.pret_redus }} lei</strong>
+                            <span class="badge-reducere">-{{ produs.reducere }}%</span>
+                        {% else %}
+                            <strong class="pret-nou">{{ produs.pret }} lei</strong>
+                        {% endif %}
+                    </div>
+                </div>
+            {% empty %}
+                <p>Nu există produse care să corespundă criteriilor alese.</p>
+            {% endfor %}
+        </div>
+
+        {% if pagina.paginator.count > 0 %}
+            <div class="paginare-bara">
+                {% if pagina.has_previous %}
+                    <a href="{{ url_pagina_anterioara }}" class="btn-paginare">Pag. ant.</a>
+                {% endif %}
+                <span class="paginare-info">Pag. {{ pagina.number }} din {{ pagina.paginator.num_pages }}</span>
+                {% if pagina.has_next %}
+                    <a href="{{ url_pagina_urmatoare }}" class="btn-paginare">Pag. urm.</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    {% endif %}
+{% endblock %}

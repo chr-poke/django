@@ -1,10 +1,10 @@
-{% extends "baza.html" %}
+{% extends "aplicatie_echip_audio/baza.html" %}
 {% load static %}
 {% block titlu %} <title> Pagina principală </title> {% endblock %}
 {% block content %}
     <section>
         <p> Acesta este un magazin de echipamente audio. (amplificatoare, boxe, căști, etc.) </p>
-        <img src={%static 'imagini/showroom.jpg'%}>
+        <img class="prezentare" src={%static 'imagini/showroom.jpg'%}>
     </section>
     <section id="vizitate">
         <h1> Cele mai vizitate </h1>

@@ -2,7 +2,7 @@ import csv
 from django.contrib import admin
 from django.utils.html import format_html
 from django.http import HttpResponse
-from .models import Brand, Subcategorie, Categorie, ServiciuAditional, Produs, VariantaCuloare, ArticolBlog
+from .models import Brand, Categorie, ServiciuAditional, Produs, VariantaCuloare, ArticolBlog
 
 admin.site.site_header = "Panou de Administrare"
 admin.site.site_title = "Admin"
@@ -12,23 +12,14 @@ admin.site.index_title = "Bine ai venit!"
 class VariantaCuloareInline(admin.TabularInline):
     model = VariantaCuloare
     extra = 1
-    
-class SubcategorieInline(admin.TabularInline):
-    model = Subcategorie
-    extra = 1
 
 class BrandAdmin(admin.ModelAdmin):
     search_fields = ("nume", "=site_web")
     search_help_text = "Caută în funcție de nume sau întrega adresă către site-ul web"
     
-class SubcategorieAdmin(admin.ModelAdmin):
-    search_fields = ("nume", "descriere")
-    search_help_text = "Caută în funcție de nume sau cuvinte din descriere"
-    
 class CategorieAdmin(admin.ModelAdmin):
     search_fields = ("nume", "descriere")
     search_help_text = "Caută în funcție de nume sau cuvinte din descriere"
-    inlines = [SubcategorieInline]
     
 class ServiciuAditionalAdmin(admin.ModelAdmin):
     search_fields = ("nume", "descriere")
@@ -49,12 +40,13 @@ class ProdusAdmin(admin.ModelAdmin):
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="produse.csv"'
         writer = csv.writer(response)
-        writer.writerow(["Model", "Preț", "Reducere", "În showroom", "Dată adăugare", "Specificații tehnice"])
+        writer.writerow(["Model", "Preț", "Reducere", "Stoc", "În showroom", "Dată adăugare", "Specificații tehnice"])
         for produs in queryset:
             writer.writerow([
                 produs.model,
                 produs.pret,
                 produs.reducere,
+                produs.stoc,
                 produs.in_showroom,
                 produs.data_adaugare,
                 produs.specificatii_tehnice
@@ -77,17 +69,17 @@ class ProdusAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ("Caracteristici obligatorii", {
-            "fields": ("subcategorie", "brand", "model", "pret")
+            "fields": ("categorie", "brand", "model", "pret")
         }),
         ("Caracteristici suplimentare", {
-            "fields": ("reducere", "in_showroom", "specificatii_tehnice", "servicii", "descriere"),
+            "fields": ("stoc", "reducere", "in_showroom", "taguri", "specificatii_tehnice", "servicii", "poza", "descriere"),
             "classes": ("collapse",)
         })
     )
     actions = ["export_produse", "export_preturi"]
-    list_display = ("brand", "model", "are_reducere")
+    list_display = ("brand", "model", "categorie", "stoc", "are_reducere")
     list_per_page = 5
-    list_filter = ("subcategorie__categorie", "subcategorie", "brand", "in_showroom", "servicii", "data_adaugare")
+    list_filter = ("categorie", "brand", "in_showroom", "servicii", "data_adaugare")
     search_fields = ("model", "brand__nume")
     search_help_text = ("Caută în funcție de brand sau model")
     ordering = ("brand", "model",)
@@ -103,7 +95,6 @@ class ArticolBlogAdmin(admin.ModelAdmin):
     search_help_text = "Caută în funcție de titlu sau cuvinte din conținut"
 
 admin.site.register(Brand, BrandAdmin)
-admin.site.register(Subcategorie, SubcategorieAdmin)
 admin.site.register(Categorie, CategorieAdmin)
 admin.site.register(ServiciuAditional, ServiciuAditionalAdmin)
 admin.site.register(Produs, ProdusAdmin)

@@ -1,0 +1,152 @@
+{% extends "aplicatie_echip_audio/baza.html" %}
+{% load static %}
+{% block titlu %} <title> {{ produs.brand.nume }} {{ produs.model }} </title> {% endblock %}
+{% block content %}
+    <div class="detalii-produs-container">
+        <div class="detalii-imagine">
+            {% if produs.poza %}
+                <img src="{{ produs.poza.url }}" alt="{{ produs.brand.nume }} {{ produs.model }}">
+            {% else %}
+                <img src="{% static 'imagini/imagine_indisponibila.png' %}" alt="Imagine indisponibilă">
+            {% endif %}
+        </div>
+        <div class="detalii-info">
+            <div class="lista_etichete">
+                <a href="{% url 'categorie' produs.categorie.nume %}" class="eticheta-categorie" style="background-color: {{ produs.categorie.culoare }};">
+                    {% if produs.categorie.sigla %}
+                        <img src="{{ produs.categorie.sigla.url }}" alt="{{ produs.categorie.nume }}" class="sigla-categorie">
+                    {% endif %}
+                    {{ produs.categorie.nume }}
+                </a>
+            </div>
+            <h1>{{ produs.brand.nume }} {{ produs.model }}</h1>
+            <div class="pret-detalii">
+                {% if pret_redus %}
+                    <span class="pret-vechi">{{ produs.pret }} lei</span>
+                    <strong class="pret-nou">{{ pret_redus }} lei</strong>
+                    <span class="badge-reducere">-{{ produs.reducere }}%</span>
+                {% else %}
+                    <strong class="pret-nou">{{ produs.pret }} lei</strong>
+                {% endif %}
+            </div>
+            {% if produs.descriere %}
+                <div class="detalii-sectiune">
+                    <h3>Descriere</h3>
+                    <p class="detalii-descriere">{{ produs.descriere }}</p>
+                </div>
+            {% endif %}
+            {% if produs.specificatii_tehnice %}
+                <div class="detalii-sectiune">
+                    <h3>Specificații tehnice</h3>
+                    <dl class="lista-specificatii">
+                        {% for cheie, valoare in produs.specificatii_tehnice.items %}
+                            <div class="rand-specificatie">
+                                <dt>{{ cheie }}</dt>
+                                <dd>{{ valoare }}</dd>
+                            </div>
+                        {% endfor %}
+                    </dl>
+                </div>
+            {% endif %}
+            <div class="detalii-sectiune">
+                <h3>Disponibilitate</h3>
+                <p>{% if produs.in_showroom %}Showroom și online{% else %}Doar online{% endif %}</p>
+                <p><strong>Garanție standard:</strong> {{ produs.categorie.garantie_standard }} luni</p>
+                <p class="detalii-stoc">
+                    {% if produs.este_stoc_epuizat %}
+                        <span class="badge-stoc-epuizat">Stoc epuizat</span>
+                    {% elif produs.este_stoc_limitat %}
+                        <span class="badge-stoc-limitat">Stoc limitat! ({{ produs.stoc }} bucăți rămase)</span>
+                    {% else %}
+                        <strong>În stoc:</strong> {{ produs.stoc }} bucăți
+                    {% endif %}
+                </p>
+            </div>
+            {% if produs.taguri %}
+                <div class="detalii-sectiune">
+                    <h3>Taguri</h3>
+                    <div class="lista-taguri">
+                        {% for tag in produs.taguri %}
+                            <a href="{% url 'lista_produse' %}?tag={{ tag }}" class="eticheta-tag">
+                                #{{ tag }}
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+            {% if produs.variante_culoare.all %}
+                <div class="detalii-sectiune">
+                    <h3>Variante de culoare</h3>
+                    <ul class="lista-variante">
+                        {% for var in produs.variante_culoare.all %}
+                            <li class="cip-varianta">
+                                <span class="mostra-culoare" style="background-color: {{ var.culoare }};"></span>
+                                <span>{{ var.nume }}</span>
+                                <span class="stoc-varianta">({{ var.stoc }} buc)</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+            {% if produs.servicii.all %}
+                <div class="detalii-sectiune">
+                    <h3>Servicii adiționale disponibile</h3>
+                    <ul class="lista-detalii">
+                        {% for srv in produs.servicii.all %}
+                            <li>
+                                <strong>{{ srv.nume }}</strong> (+{{ srv.cost }} lei)
+                                {% if srv.descriere %}
+                                    {{ srv.descriere }}
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+            {% if produs.articole.all %}
+                <div class="detalii-sectiune">
+                    <h3>Articole asociate</h3>
+                    <ul class="lista-detalii">
+                        {% for art in produs.articole.all %}
+                            <li><strong>{{ art.titlu }}</strong></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    <section id="produse-similare">
+        <h2>Produse din aceeași categorie</h2>
+        <div class="grid-produse">
+            {% for p in produse_similare %}
+                <div class="chenar-produs">
+                    <a href="{{ p.get_absolute_url }}" class="link-imagine-produs">
+                        <div class="imagine-container">
+                            {% if p.poza %}
+                                <img src="{{ p.poza.url }}" alt="{{ p.brand.nume }} {{ p.model }}">
+                            {% else %}
+                                <img src="{% static 'imagini/imagine_indisponibila.png' %}" alt="Imagine indisponibilă">
+                            {% endif %}
+                        </div>
+                    </a>
+                    <h2>
+                        <a href="{{ p.get_absolute_url }}">{{ p.brand.nume }} {{ p.model }}</a>
+                    </h2>
+                    <a href="{{ p.get_absolute_url }}" class="link-pret-produs">
+                        <div class="footer-chenar">
+                            {% if p.pret_redus %}
+                                <span class="pret-vechi">{{ p.pret }} lei</span>
+                                <strong class="pret-nou">{{ p.pret_redus }} lei</strong>
+                                <span class="badge-reducere">-{{ p.reducere }}%</span>
+                            {% else %}
+                                <strong class="pret-nou">{{ p.pret }} lei</strong>
+                            {% endif %}
+                        </div>
+                    </a>
+                </div>
+            {% empty %}
+                <p>Nu există alte produse în această categorie.</p>
+            {% endfor %}
+        </div>
+    </section>
+{% endblock %}

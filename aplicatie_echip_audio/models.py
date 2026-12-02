@@ -1,4 +1,7 @@
+from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
+from django.urls import reverse
 
 
 class Brand(models.Model):
@@ -45,27 +48,13 @@ class Categorie(models.Model):
         }
     )
     sigla = models.ImageField(upload_to="categorii_sigle/")
-    
+    garantie_standard = models.PositiveIntegerField(
+        default=24,
+        help_text="Durata garanției standard în luni"
+    )
 
     def __str__(self):
         return self.nume
-
-
-class Subcategorie(models.Model):
-    class Meta:
-        verbose_name_plural = "Subcategorii"
-        
-    nume = models.CharField(
-            max_length=100,
-            unique=True,
-            error_messages={"unique": "Această subcategorie există deja în baza de date!"}
-        )
-    descriere = models.TextField(null=True, blank=True)
-    
-    categorie = models.ForeignKey(Categorie, on_delete=models.CASCADE, related_name="subcategorii")
-
-    def __str__(self):
-        return f"{self.categorie.nume} > {self.nume}"
 
 
 class ServiciuAditional(models.Model):
@@ -115,10 +104,38 @@ class Produs(models.Model):
     data_adaugare = models.DateField(auto_now_add=True)
     specificatii_tehnice = models.JSONField(default=dict, blank=True, help_text='ex: {"Greutate": "232g", "ANC": true}')
     descriere = models.TextField(null=True, blank=True)
+    poza = models.ImageField(upload_to="produse/", null=True, blank=True)
+    stoc = models.PositiveIntegerField(
+        default=0,
+        help_text="Stocul disponibil al produsului"
+    )
+    taguri = ArrayField(
+        models.CharField(max_length=50),
+        default=list,
+        blank=True,
+        help_text="Cuvinte cheie separate prin virgulă"
+    )
 
     brand = models.ForeignKey(Brand, on_delete=models.CASCADE, related_name="produse")
-    subcategorie = models.ManyToManyField(Subcategorie, related_name="produse")
+    categorie = models.ForeignKey(Categorie, on_delete=models.CASCADE, related_name="produse")
     servicii = models.ManyToManyField(ServiciuAditional, related_name="produse", blank=True)
+
+    @property
+    def este_stoc_epuizat(self):
+        return self.stoc == 0
+
+    @property
+    def este_stoc_limitat(self):
+        return 0 < self.stoc < settings.STOC_MIN
+
+    @property
+    def pret_redus(self):
+        if self.reducere and self.reducere > 0:
+            return round(self.pret * (100 - self.reducere) / 100, 2)
+        return None
+
+    def get_absolute_url(self):
+        return reverse("produs", kwargs={"id": self.id})
 
     def __str__(self):
         return f"{self.brand.nume} {self.model}"

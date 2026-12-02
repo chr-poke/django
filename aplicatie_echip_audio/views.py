@@ -1,21 +1,26 @@
 from django.shortcuts import render
 from django.http import HttpResponse
+from django.conf import settings
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from . import middleware as mw
+from .models import Categorie, Produs
 import re
+import random
 
 def index(request):
-    return render(request, "index.html")
+    # trimite_email()
+    return render(request, "aplicatie_echip_audio/index.html")
     
 def wip(request):
-    return render(request, "in_lucru.html")
+    return render(request, "aplicatie_echip_audio/in_lucru.html")
 
 def info(request):
-    return render(request, "info.html", {
+    return render(request, "aplicatie_echip_audio/info.html", {
         "data": mw.Accesare.calculeaza_data(request, request.param.get('data'))
     })
     
 def intro(request):
-    return render(request, "intro.html")
+    return render(request, "aplicatie_echip_audio/intro.html")
 
 def log(request):    
     cereri = mw.Accesare.lista_cereri(request)
@@ -92,7 +97,7 @@ def log(request):
             for th in p_tabel[1].split(","):
                 table_headers.append(th)
     
-    return render(request, "cereri.html", {
+    return render(request, "aplicatie_echip_audio/cereri.html", {
         "lista_cereri": cereri,
         "sect": sect,
         "ult": ult,
@@ -110,12 +115,232 @@ def accesare(request, id):
     nr_id = int(id)
     
     if nr_id >= 1 and nr_id <= len(cereri):
-        return render(request, "accesare.html", {
+        return render(request, "aplicatie_echip_audio/accesare.html", {
             "cerere": cereri[nr_id - 1],
             "id": nr_id,
             "err": None
         })
     else:
-        return render(request, "accesare.html", {
+        return render(request, "aplicatie_echip_audio/accesare.html", {
             "err": "nu exista"
         })
+
+COLOANE_SORTARE = {
+    "pret": ("pret", "Preț"),
+    "model": ("model", "Model"),
+    "brand": ("brand__nume", "Brand"),
+    "stoc": ("stoc", "Stoc"),
+    "reducere": ("reducere", "Reducere"),
+}
+
+def _construieste_querystring(taguri=None, coloana="", sort="", pagina=None):
+    parti = []
+    if coloana and sort:
+        parti.append(f"coloana={coloana}")
+        parti.append(f"sort={sort}")
+    if taguri:
+        for t in taguri:
+            parti.append(f"tag={t}")
+    if pagina is not None:
+        parti.append(f"pagina={pagina}")
+    return "?" + "&".join(parti) if parti else ""
+
+
+def _pregateste_pagina_produse(request, produse_qs, categorie=None):
+    taguri_active = []
+    for t in request.GET.getlist("tag"):
+        t_clean = t.strip().lower()
+        if t_clean and t_clean not in taguri_active:
+            taguri_active.append(t_clean)
+
+    if taguri_active:
+        produse_qs = produse_qs.filter(taguri__contains=taguri_active)
+
+    coloana = request.GET.get("coloana")
+    sort = request.GET.get("sort")
+    coloana_activa = ""
+    sort_activ = ""
+    eroare_sortare = None
+
+    if coloana or sort:
+        coloana_candidata = coloana or "pret"
+        sort_candidat = sort or "a"
+
+        if coloana_candidata not in COLOANE_SORTARE:
+            eroare_sortare = "Coloană de sortare invalidă."
+        elif sort_candidat not in ("a", "d"):
+            eroare_sortare = "Parametrul de sortare trebuie să fie 'a' (ascendent) sau 'd' (descendent)."
+        else:
+            coloana_activa = coloana_candidata
+            sort_activ = sort_candidat
+            camp_db = COLOANE_SORTARE[coloana_activa][0]
+            if sort_activ == "d":
+                camp_db = f"-{camp_db}"
+            produse_qs = produse_qs.order_by(camp_db)
+
+    linkuri_sortare = []
+    for cheie, (_, eticheta) in COLOANE_SORTARE.items():
+        linkuri_sortare.append({
+            "cheie": cheie,
+            "eticheta": eticheta,
+            "url_asc": _construieste_querystring(taguri_active, cheie, "a"),
+            "url_desc": _construieste_querystring(taguri_active, cheie, "d"),
+            "activ_asc": coloana_activa == cheie and sort_activ == "a",
+            "activ_desc": coloana_activa == cheie and sort_activ == "d",
+        })
+
+    paginator = Paginator(produse_qs, settings.PROD_PER_PAG)
+    nr_pagina = request.GET.get("pagina", 1)
+    eroare_paginare = None
+
+    try:
+        ob_pagina = paginator.page(nr_pagina)
+    except PageNotAnInteger:
+        ob_pagina = None
+        eroare_paginare = "Numărul paginii trebuie să fie un întreg valid."
+    except EmptyPage:
+        ob_pagina = None
+        eroare_paginare = "Nu există produse pe această pagină."
+
+    butoane_taguri_active = [
+        {
+            "nume": t,
+            "url": _construieste_querystring(
+                [x for x in taguri_active if x != t],
+                coloana_activa,
+                sort_activ,
+            ) or request.path,
+        }
+        for t in taguri_active
+    ]
+
+    if ob_pagina is not None:
+        for prod in ob_pagina.object_list:
+            taguri_linkuri = []
+            for t in prod.taguri:
+                este_activ = t in taguri_active
+                if este_activ:
+                    taguri_noi = [x for x in taguri_active if x != t]
+                else:
+                    taguri_noi = taguri_active + [t]
+                url_tag = _construieste_querystring(taguri_noi, coloana_activa, sort_activ) or request.path
+                taguri_linkuri.append((t, url_tag, este_activ))
+            prod.taguri_linkuri = taguri_linkuri
+
+    url_pagina_anterioara = (
+        _construieste_querystring(taguri_active, coloana_activa, sort_activ, ob_pagina.previous_page_number())
+        if ob_pagina and ob_pagina.has_previous()
+        else ""
+    )
+    url_pagina_urmatoare = (
+        _construieste_querystring(taguri_active, coloana_activa, sort_activ, ob_pagina.next_page_number())
+        if ob_pagina and ob_pagina.has_next()
+        else ""
+    )
+
+    return render(request, "aplicatie_echip_audio/produse.html", {
+        "categorie": categorie,
+        "pagina": ob_pagina,
+        "linkuri_sortare": linkuri_sortare,
+        "coloana_activa": coloana_activa,
+        "sort_activ": sort_activ,
+        "eroare_sortare": eroare_sortare,
+        "eroare_paginare": eroare_paginare,
+        "taguri_active": taguri_active,
+        "butoane_taguri_active": butoane_taguri_active,
+        "url_pagina_anterioara": url_pagina_anterioara,
+        "url_pagina_urmatoare": url_pagina_urmatoare,
+    })
+
+
+def lista_produse(request):
+    produse = Produs.objects.select_related("brand", "categorie").all()
+    return _pregateste_pagina_produse(request, produse)
+
+
+def pagina_categorie(request, nume_categorie):
+    try:
+        categorie = Categorie.objects.get(nume=nume_categorie)
+    except Categorie.DoesNotExist:
+        return render(
+            request,
+            "aplicatie_echip_audio/eroare_categorie.html",
+            {"nume_cerut": nume_categorie}
+        )
+
+    produse = Produs.objects.select_related("brand", "categorie").filter(categorie=categorie)
+    return _pregateste_pagina_produse(request, produse, categorie=categorie)
+
+def produs(request, id):
+    try:
+        produs = (
+            Produs.objects
+            .select_related("brand", "categorie")
+            .prefetch_related(
+                "servicii",
+                "variante_culoare",
+                "articole",
+            )
+            .get(id=id)
+        )
+    except Produs.DoesNotExist:
+        return render(
+            request,
+            "aplicatie_echip_audio/eroare_produs.html",
+            {"id_cerut": id}
+        )
+
+    pret_redus = produs.pret_redus
+
+    iduri_candidate = list(
+        Produs.objects
+        .filter(categorie=produs.categorie)
+        .exclude(id=produs.id)
+        .values_list("id", flat=True)
+        .distinct()
+    )
+
+    k = settings.NR_PRODUSE_SIMILARE
+    iduri_selectate = random.sample(iduri_candidate, min(len(iduri_candidate), k))
+
+    produse_similare = list(
+        Produs.objects
+        .filter(id__in=iduri_selectate)
+        .select_related("brand")
+    )
+    random.shuffle(produse_similare)
+
+    return render(request, "aplicatie_echip_audio/produs.html", {
+        "produs": produs,
+        "pret_redus": pret_redus,
+        "produse_similare": produse_similare,
+    })
+
+from django.core.mail import send_mail
+
+def trimite_email():
+    send_mail(
+        subject='Salutare!',
+        message='Salut. Ce mai faci?',
+        html_message='<h1>Salut</h1><p>Ce mai faci?</p>',
+        from_email='audino.echip.audio@gmail.com',
+        recipient_list=['audino.echip.audio@gmail.com'],
+        fail_silently=False,
+    )
+
+# import os
+# os.add_dll_directory(r"C:\Program Files\GTK3-Runtime Win64")
+# from weasyprint import HTML
+# from django.template.loader import render_to_string
+# from django.http import HttpResponse
+# 
+# def fisier_pdf(vect_ids):
+#     try:
+#         cod_html = render_to_string("aplicatie_echip_audio/test.html")
+#         html = HTML(string=cod_html)
+#         print(cod_html)
+#         html.write_pdf("temp.pdf")
+#     except Exception as e:
+#         print(f"Eroare: {e}")
+#         
+#     return HttpResponse("ceva"

@@ -13,7 +13,15 @@
             <nav>
                 <a href={%url 'index'%} id="logo" class="menu_item">Audino</a>
                 <div id="header_links">
-                    <a href={%url 'produse'%} class="menu_item">Produse</a>
+                    <a href={%url 'lista_produse'%} class="menu_item">Produse</a>
+                    <div class="submenu" id="subm_categorii">
+                        <div class="menu_item">Categorii</div>
+                        <div class="submenu_content">
+                            {% for cat in categorii_meniu %}
+                                <a href="{% url 'categorie' cat.nume %}">{{ cat.nume }}</a>
+                            {% endfor %}
+                        </div>
+                    </div>
                     <a href={%url 'istoric'%} class="menu_item">Istoric</a>
                     <div class="submenu" id="subm_despre">
                         <div class="menu_item">Despre</div>
