@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+from django.contrib.messages import constants as message_constants
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -124,6 +125,16 @@ MEDIA_ROOT = BASE_DIR / 'media'
 NR_PRODUSE_SIMILARE = 3
 STOC_MIN = 5
 PROD_PER_PAG = 5
+
+MESSAGE_STORAGE = 'django.contrib.messages.storage.session.SessionStorage'
+MESSAGE_LEVEL = message_constants.DEBUG
+MESSAGE_TAGS = {
+    message_constants.DEBUG: 'mesaj-debug',
+    message_constants.INFO: 'mesaj-info',
+    message_constants.SUCCESS: 'mesaj-success',
+    message_constants.WARNING: 'mesaj-warning',
+    message_constants.ERROR: 'mesaj-error',
+}
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

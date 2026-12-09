@@ -57,12 +57,7 @@
         </div>
     {% endif %}
 
-    {% if eroare_sortare %}
-        <p class="eroare">{{ eroare_sortare }}</p>
-    {% endif %}
-
     {% if eroare_paginare %}
-        <p class="eroare">{{ eroare_paginare }}</p>
         <p><a href="{{ request.path }}" class="btn-resetare">Înapoi la pagina 1</a></p>
     {% endif %}
 
@@ -126,7 +121,9 @@
                     </div>
                 </div>
             {% empty %}
-                <p>Nu există produse care să corespundă criteriilor alese.</p>
+                {% if not taguri_active %}
+                    <p>Nu există produse care să corespundă criteriilor alese.</p>
+                {% endif %}
             {% endfor %}
         </div>
 

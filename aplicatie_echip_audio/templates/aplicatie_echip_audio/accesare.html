@@ -1,9 +1,7 @@
 {% extends "aplicatie_echip_audio/baza.html" %}
 {% block titlu %} <title> Accesarea {{id}} </title> {% endblock %}
 {% block content %}
-    {% if err %}
-        <p class="eroare"> Accesarea nu există. </p>
-    {% else %}
+    {% if not err %}
         <section id="cereri_default">
             <h1> Accesarea {{id}} </h1>
             <div class="cerere">

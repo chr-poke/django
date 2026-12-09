@@ -51,7 +51,6 @@
             <div class="detalii-sectiune">
                 <h3>Disponibilitate</h3>
                 <p>{% if produs.in_showroom %}Showroom și online{% else %}Doar online{% endif %}</p>
-                <p><strong>Garanție standard:</strong> {{ produs.categorie.garantie_standard }} luni</p>
                 <p class="detalii-stoc">
                     {% if produs.este_stoc_epuizat %}
                         <span class="badge-stoc-epuizat">Stoc epuizat</span>

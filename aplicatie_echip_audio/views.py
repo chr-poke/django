@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from django.http import HttpResponse
 from django.conf import settings
+from django.contrib import messages
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from . import middleware as mw
 from .models import Categorie, Produs
@@ -12,11 +13,14 @@ def index(request):
     return render(request, "aplicatie_echip_audio/index.html")
     
 def wip(request):
+    messages.warning(request, "Această secțiune este momentan în lucru.")
     return render(request, "aplicatie_echip_audio/in_lucru.html")
 
 def info(request):
+    param_data = request.param.get('data')
+    messages.debug(request, f'parametru_data = "{param_data}"')
     return render(request, "aplicatie_echip_audio/info.html", {
-        "data": mw.Accesare.calculeaza_data(request, request.param.get('data'))
+        "data": mw.Accesare.calculeaza_data(request, param_data)
     })
     
 def intro(request):
@@ -57,8 +61,11 @@ def log(request):
         ult = re.search(r'\d+', p_ult[1])
         if ult is None:
             sect.append("err_ult")
+            messages.error(request, "Parametrul 'ultimele' acceptă doar valori numerice întregi.")
         else:
             ult = int(ult.group())
+            if ult > total:
+                messages.warning(request, f"Există doar {total} accesări față de {ult} accesări cerute.")
             cereri = [c for c in cereri[(total - ult):total]]
             sect.append("ultimele")
                 
@@ -97,6 +104,7 @@ def log(request):
             for th in p_tabel[1].split(","):
                 table_headers.append(th)
     
+    messages.debug(request, f"{p_min} și {p_max} sunt paginile cu cele mai puține, respectiv cele mai multe accesări.")
     return render(request, "aplicatie_echip_audio/cereri.html", {
         "lista_cereri": cereri,
         "sect": sect,
@@ -106,8 +114,6 @@ def log(request):
         "nr_param": nr_param,
         "lista_param": lista_param,
         "table_headers": table_headers,
-        "pag_min": p_min,
-        "pag_max": p_max
     })
 
 def accesare(request, id):
@@ -115,12 +121,14 @@ def accesare(request, id):
     nr_id = int(id)
     
     if nr_id >= 1 and nr_id <= len(cereri):
+        messages.success(request, f"Detaliile accesării {nr_id} au fost încărcate cu succes.")
         return render(request, "aplicatie_echip_audio/accesare.html", {
             "cerere": cereri[nr_id - 1],
             "id": nr_id,
             "err": None
         })
     else:
+        messages.error(request, f"Accesarea cu ID-ul {nr_id} nu există.")
         return render(request, "aplicatie_echip_audio/accesare.html", {
             "err": "nu exista"
         })
@@ -168,8 +176,10 @@ def _pregateste_pagina_produse(request, produse_qs, categorie=None):
 
         if coloana_candidata not in COLOANE_SORTARE:
             eroare_sortare = "Coloană de sortare invalidă."
+            messages.error(request, eroare_sortare)
         elif sort_candidat not in ("a", "d"):
             eroare_sortare = "Parametrul de sortare trebuie să fie 'a' (ascendent) sau 'd' (descendent)."
+            messages.error(request, eroare_sortare)
         else:
             coloana_activa = coloana_candidata
             sort_activ = sort_candidat
@@ -177,6 +187,11 @@ def _pregateste_pagina_produse(request, produse_qs, categorie=None):
             if sort_activ == "d":
                 camp_db = f"-{camp_db}"
             produse_qs = produse_qs.order_by(camp_db)
+            directie = "ascendent" if sort_activ == "a" else "descendent"
+            messages.success(
+                request,
+                f"Produsele au fost sortate {directie} după {COLOANE_SORTARE[coloana_activa][1]}."
+            )
 
     linkuri_sortare = []
     for cheie, (_, eticheta) in COLOANE_SORTARE.items():
@@ -193,14 +208,25 @@ def _pregateste_pagina_produse(request, produse_qs, categorie=None):
     nr_pagina = request.GET.get("pagina", 1)
     eroare_paginare = None
 
+    if taguri_active:
+        if paginator.count > 0:
+            messages.success(
+                request,
+                f"Filtrare aplicată! {paginator.count} produs(e) pentru tagurile: {', '.join(taguri_active)}."
+            )
+        else:
+            messages.warning(request, "Nu există produse care să conțină toate tagurile selectate.")
+
     try:
         ob_pagina = paginator.page(nr_pagina)
     except PageNotAnInteger:
         ob_pagina = None
         eroare_paginare = "Numărul paginii trebuie să fie un întreg valid."
+        messages.error(request, eroare_paginare)
     except EmptyPage:
         ob_pagina = None
         eroare_paginare = "Nu există produse pe această pagină."
+        messages.error(request, eroare_paginare)
 
     butoane_taguri_active = [
         {
@@ -262,12 +288,17 @@ def pagina_categorie(request, nume_categorie):
     try:
         categorie = Categorie.objects.get(nume=nume_categorie)
     except Categorie.DoesNotExist:
+        messages.error(request, f"Categoria '{nume_categorie}' nu există.")
         return render(
             request,
             "aplicatie_echip_audio/eroare_categorie.html",
             {"nume_cerut": nume_categorie}
         )
 
+    messages.info(
+        request,
+        f"Toate aceste produse beneficiază de {categorie.garantie_standard} luni garanție standard."
+    )
     produse = Produs.objects.select_related("brand", "categorie").filter(categorie=categorie)
     return _pregateste_pagina_produse(request, produse, categorie=categorie)
 
@@ -284,6 +315,7 @@ def produs(request, id):
             .get(id=id)
         )
     except Produs.DoesNotExist:
+        messages.error(request, f"Produsul cu ID-ul {id} nu există.")
         return render(
             request,
             "aplicatie_echip_audio/eroare_produs.html",
@@ -291,6 +323,10 @@ def produs(request, id):
         )
 
     pret_redus = produs.pret_redus
+    messages.info(
+        request,
+        f"Acest produs beneficiază de {produs.categorie.garantie_standard} luni garanție standard."
+    )
 
     iduri_candidate = list(
         Produs.objects

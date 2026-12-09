@@ -2,18 +2,6 @@
 {% block titlu %} <title> Cereri </title> {% endblock %}
 {% block content %}
         <h1> Cereri </h1>
-        <section id="erori">
-            {% if "ultimele" in sect and ult > total %}
-                <p class="eroare">
-                    Există doar {{total}} accesări față de {{ult}} accesări cerute.
-                </p> 
-            {% endif %}
-            {% if "err_ult" in sect %}
-                <p class="eroare">
-                    Parametrul 'ultimele' acceptă doar valori numerice întregi.
-                </p>
-            {% endif %}
-        </section>
         {% if "err_ult" not in sect and "tabel" not in sect %}
             <section id="cereri_default">
                 <div class="box">
@@ -100,12 +88,10 @@
                 <p> Acesta este: {{lista_param}}. </p>
             {% endif %}
         </section>
-        <section id="extra">
-            <h2> Extra </h2>
-            {% if "acc_nr" in sect %}
-                <p> Număr de accesări: {{total}} </p>
-            {% endif %}
-            <p> Pagina cu cele mai puține accesări: {{pag_min}} </p>
-            <p> Pagina cu cele mai multe accesări: {{pag_max}} </p>
-        </section>
+        {% if "acc_nr" in sect %}
+            <section id="accesari">
+                <h2> Accesări </h2>
+                <p> Număr: {{total}} </p>
+            </section>
+        {% endif %}
 {% endblock %}
