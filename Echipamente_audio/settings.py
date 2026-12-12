@@ -124,7 +124,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 NR_PRODUSE_SIMILARE = 3
 STOC_MIN = 5
-PROD_PER_PAG = 5
+PROD_PER_PAG = 6
 
 MESSAGE_STORAGE = 'django.contrib.messages.storage.session.SessionStorage'
 MESSAGE_LEVEL = message_constants.DEBUG

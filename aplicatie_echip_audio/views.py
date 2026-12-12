@@ -1,10 +1,12 @@
 from django.shortcuts import render
-from django.http import HttpResponse
+from django.http import HttpResponse, QueryDict
 from django.conf import settings
 from django.contrib import messages
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from . import middleware as mw
+from .forms import FiltruProduseForm
 from .models import Categorie, Produs
+from datetime import date
 import re
 import random
 
@@ -141,20 +143,77 @@ COLOANE_SORTARE = {
     "reducere": ("reducere", "Reducere"),
 }
 
-def _construieste_querystring(taguri=None, coloana="", sort="", pagina=None):
-    parti = []
-    if coloana and sort:
-        parti.append(f"coloana={coloana}")
-        parti.append(f"sort={sort}")
-    if taguri:
-        for t in taguri:
-            parti.append(f"tag={t}")
-    if pagina is not None:
-        parti.append(f"pagina={pagina}")
-    return "?" + "&".join(parti) if parti else ""
+def _url_din_querydict(qd, cale):
+    encoded = qd.urlencode()
+    return f"{cale}?{encoded}" if encoded else cale
 
 
 def _pregateste_pagina_produse(request, produse_qs, categorie=None):
+    este_ajax = request.GET.get("ajax") == "1"
+
+    campuri_formular = set(FiltruProduseForm(categorie_fixa=categorie).fields.keys())
+    este_formular_trimis = any(k in request.GET for k in campuri_formular)
+
+    if este_formular_trimis:
+        form = FiltruProduseForm(request.GET, categorie_fixa=categorie)
+    else:
+        form = FiltruProduseForm(categorie_fixa=categorie)
+
+    nr_pe_pagina = settings.PROD_PER_PAG
+    nr_coloane = "3"
+
+    if este_formular_trimis:
+        if form.is_valid():
+            cd = form.cleaned_data
+            if cd.get("model"):
+                produse_qs = produse_qs.filter(model__icontains=cd["model"])
+            if cd.get("pret_min") is not None:
+                produse_qs = produse_qs.filter(pret__gte=cd["pret_min"])
+            if cd.get("pret_max") is not None:
+                produse_qs = produse_qs.filter(pret__lte=cd["pret_max"])
+            if cd.get("reducere_min") is not None:
+                produse_qs = produse_qs.filter(reducere__gte=cd["reducere_min"])
+            if cd.get("stoc_min") is not None:
+                produse_qs = produse_qs.filter(stoc__gte=cd["stoc_min"])
+            if cd.get("data_adaugare") is not None:
+                produse_qs = produse_qs.filter(
+                    data_adaugare__gte=cd["data_adaugare"],
+                    data_adaugare__lte=date.today(),
+                )
+            if cd.get("in_showroom") == "da":
+                produse_qs = produse_qs.filter(in_showroom=True)
+            elif cd.get("in_showroom") == "nu":
+                produse_qs = produse_qs.filter(in_showroom=False)
+            if cd.get("taguri_filtru"):
+                taguri_text = [
+                    t.strip().lower()
+                    for t in cd["taguri_filtru"].split(",")
+                    if t.strip()
+                ]
+                if taguri_text:
+                    produse_qs = produse_qs.filter(taguri__contains=taguri_text)
+            if cd.get("brand"):
+                produse_qs = produse_qs.filter(brand_id=int(cd["brand"]))
+            if categorie is None and cd.get("categorie"):
+                produse_qs = produse_qs.filter(categorie_id=int(cd["categorie"]))
+
+            if cd.get("nr_pe_pagina"):
+                nr_pe_pagina = int(cd["nr_pe_pagina"])
+            if cd.get("nr_coloane"):
+                nr_coloane = cd["nr_coloane"]
+
+            nr_pe_pagina_prev = request.GET.get("nr_pe_pagina_prev")
+            if nr_pe_pagina_prev and nr_pe_pagina_prev != str(nr_pe_pagina):
+                messages.warning(
+                    request,
+                    "Ai modificat numărul de produse pe pagină. În urma repaginării este posibil să fi sărit peste unele produse sau să le revezi pe cele deja vizualizate."
+                )
+        else:
+            messages.error(
+                request,
+                "Formularul de filtrare conține erori. Verifică valorile introduse."
+            )
+
     taguri_active = []
     for t in request.GET.getlist("tag"):
         t_clean = t.strip().lower()
@@ -193,29 +252,46 @@ def _pregateste_pagina_produse(request, produse_qs, categorie=None):
                 f"Produsele au fost sortate {directie} după {COLOANE_SORTARE[coloana_activa][1]}."
             )
 
+    qd_baza = QueryDict(mutable=True)
+    for cheie, valori in request.GET.lists():
+        if cheie in ("ajax", "nr_pe_pagina_prev"):
+            continue
+        valori_nevide = [v for v in valori if v.strip() != ""]
+        if valori_nevide:
+            qd_baza.setlist(cheie, valori_nevide)
+
     linkuri_sortare = []
     for cheie, (_, eticheta) in COLOANE_SORTARE.items():
+        qd_asc = qd_baza.copy()
+        qd_asc["coloana"] = cheie
+        qd_asc["sort"] = "a"
+        qd_asc.pop("pagina", None)
+
+        qd_desc = qd_baza.copy()
+        qd_desc["coloana"] = cheie
+        qd_desc["sort"] = "d"
+        qd_desc.pop("pagina", None)
+
         linkuri_sortare.append({
             "cheie": cheie,
             "eticheta": eticheta,
-            "url_asc": _construieste_querystring(taguri_active, cheie, "a"),
-            "url_desc": _construieste_querystring(taguri_active, cheie, "d"),
+            "url_asc": _url_din_querydict(qd_asc, request.path),
+            "url_desc": _url_din_querydict(qd_desc, request.path),
             "activ_asc": coloana_activa == cheie and sort_activ == "a",
             "activ_desc": coloana_activa == cheie and sort_activ == "d",
         })
 
-    paginator = Paginator(produse_qs, settings.PROD_PER_PAG)
+    paginator = Paginator(produse_qs, nr_pe_pagina)
     nr_pagina = request.GET.get("pagina", 1)
     eroare_paginare = None
 
-    if taguri_active:
-        if paginator.count > 0:
-            messages.success(
-                request,
-                f"Filtrare aplicată! {paginator.count} produs(e) pentru tagurile: {', '.join(taguri_active)}."
-            )
-        else:
-            messages.warning(request, "Nu există produse care să conțină toate tagurile selectate.")
+    if paginator.count == 0 and (taguri_active or (este_formular_trimis and form.is_valid())):
+        messages.warning(request, "Nu există produse care să corespundă criteriilor selectate.")
+    elif taguri_active and paginator.count > 0:
+        messages.success(
+            request,
+            f"Filtrare aplicată! {paginator.count} produs(e) pentru tagurile: {', '.join(taguri_active)}."
+        )
 
     try:
         ob_pagina = paginator.page(nr_pagina)
@@ -228,17 +304,15 @@ def _pregateste_pagina_produse(request, produse_qs, categorie=None):
         eroare_paginare = "Nu există produse pe această pagină."
         messages.error(request, eroare_paginare)
 
-    butoane_taguri_active = [
-        {
+    butoane_taguri_active = []
+    for t in taguri_active:
+        qd_tag = qd_baza.copy()
+        qd_tag.setlist("tag", [x for x in taguri_active if x != t])
+        qd_tag.pop("pagina", None)
+        butoane_taguri_active.append({
             "nume": t,
-            "url": _construieste_querystring(
-                [x for x in taguri_active if x != t],
-                coloana_activa,
-                sort_activ,
-            ) or request.path,
-        }
-        for t in taguri_active
-    ]
+            "url": _url_din_querydict(qd_tag, request.path),
+        })
 
     if ob_pagina is not None:
         for prod in ob_pagina.object_list:
@@ -249,23 +323,65 @@ def _pregateste_pagina_produse(request, produse_qs, categorie=None):
                     taguri_noi = [x for x in taguri_active if x != t]
                 else:
                     taguri_noi = taguri_active + [t]
-                url_tag = _construieste_querystring(taguri_noi, coloana_activa, sort_activ) or request.path
-                taguri_linkuri.append((t, url_tag, este_activ))
+                qd_t = qd_baza.copy()
+                if taguri_noi:
+                    qd_t.setlist("tag", taguri_noi)
+                else:
+                    qd_t.pop("tag", None)
+                qd_t.pop("pagina", None)
+                taguri_linkuri.append((t, _url_din_querydict(qd_t, request.path), este_activ))
             prod.taguri_linkuri = taguri_linkuri
 
-    url_pagina_anterioara = (
-        _construieste_querystring(taguri_active, coloana_activa, sort_activ, ob_pagina.previous_page_number())
-        if ob_pagina and ob_pagina.has_previous()
-        else ""
+    url_pagina_anterioara = ""
+    if ob_pagina and ob_pagina.has_previous():
+        qd_ant = qd_baza.copy()
+        qd_ant["pagina"] = str(ob_pagina.previous_page_number())
+        url_pagina_anterioara = _url_din_querydict(qd_ant, request.path)
+
+    url_pagina_urmatoare = ""
+    if ob_pagina and ob_pagina.has_next():
+        qd_urm = qd_baza.copy()
+        qd_urm["pagina"] = str(ob_pagina.next_page_number())
+        url_pagina_urmatoare = _url_din_querydict(qd_urm, request.path)
+
+    campuri_principale = (
+        "model",
+        "pret_min",
+        "pret_max",
+        "brand",
+        "categorie",
+        "in_showroom",
     )
-    url_pagina_urmatoare = (
-        _construieste_querystring(taguri_active, coloana_activa, sort_activ, ob_pagina.next_page_number())
-        if ob_pagina and ob_pagina.has_next()
-        else ""
+    campuri_avansate = (
+        "reducere_min",
+        "stoc_min",
+        "data_adaugare",
+        "taguri_filtru",
+        "nr_pe_pagina",
+        "nr_coloane",
+    )
+    valori_implicite_avansate = {
+        "nr_pe_pagina": str(settings.PROD_PER_PAG),
+        "nr_coloane": "3",
+    }
+    are_filtre_avansate_active = este_formular_trimis and any(
+        c in form.errors
+        or (
+            request.GET.get(c) not in (None, "", valori_implicite_avansate[c])
+            if c in valori_implicite_avansate
+            else bool(request.GET.get(c))
+        )
+        for c in campuri_avansate
     )
 
-    return render(request, "aplicatie_echip_audio/produse.html", {
+    context = {
         "categorie": categorie,
+        "form": form,
+        "campuri_principale": campuri_principale,
+        "campuri_avansate": campuri_avansate,
+        "are_filtre_avansate_active": are_filtre_avansate_active,
+        "nr_pe_pagina": nr_pe_pagina,
+        "nr_coloane": nr_coloane,
         "pagina": ob_pagina,
         "linkuri_sortare": linkuri_sortare,
         "coloana_activa": coloana_activa,
@@ -276,7 +392,13 @@ def _pregateste_pagina_produse(request, produse_qs, categorie=None):
         "butoane_taguri_active": butoane_taguri_active,
         "url_pagina_anterioara": url_pagina_anterioara,
         "url_pagina_urmatoare": url_pagina_urmatoare,
-    })
+        "url_curent": _url_din_querydict(qd_baza, request.path),
+        "este_ajax": este_ajax,
+    }
+
+    if este_ajax:
+        return render(request, "aplicatie_echip_audio/zona_produse.html", context)
+    return render(request, "aplicatie_echip_audio/produse.html", context)
 
 
 def lista_produse(request):
@@ -368,7 +490,7 @@ def trimite_email():
 # os.add_dll_directory(r"C:\Program Files\GTK3-Runtime Win64")
 # from weasyprint import HTML
 # from django.template.loader import render_to_string
-# from django.http import HttpResponse
+# from django.http import HttpResponse, QueryDict
 # 
 # def fisier_pdf(vect_ids):
 #     try:

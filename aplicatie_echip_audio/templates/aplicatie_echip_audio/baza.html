@@ -36,13 +36,15 @@
             </nav>
         </header>
         <main>
-            {% if messages %}
-                <ul class="lista-mesaje">
-                    {% for message in messages %}
-                        <li class="mesaj {{ message.tags }}">{{ message }}</li>
-                    {% endfor %}
-                </ul>
-            {% endif %}
+            <div id="mesaje-globale">
+                {% if messages %}
+                    <ul class="lista-mesaje">
+                        {% for message in messages %}
+                            <li class="mesaj {{ message.tags }}">{{ message }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
             {% block content %}
             {% endblock %}
         </main>

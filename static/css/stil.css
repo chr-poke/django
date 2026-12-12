@@ -384,6 +384,18 @@ ul.cerere {
     gap: 20px;
 }
 
+.grid-col-1 {
+    grid-template-columns: 1fr;
+}
+
+.grid-col-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grid-col-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .chenar-produs {
     border: 3px solid var(--mov-inchis);
     background-color: var(--mov-mediu);
@@ -808,8 +820,118 @@ ul.cerere {
     color: var(--alb);
 }
 
+/* Formular filtrare produse */
+.formular-filtrare {
+    background-color: var(--mov-mediu);
+    color: var(--mov-deschis);
+    border: 3px solid var(--mov-inchis);
+    border-radius: 0.75rem;
+    padding: 16px;
+    margin-bottom: 1.25rem;
+}
+
+.filtru-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px 16px;
+}
+
+.filtru-camp {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.filtru-camp label {
+    font-weight: bold;
+    font-size: 0.95rem;
+}
+
+.filtru-camp input[type="text"],
+.filtru-camp input[type="number"],
+.filtru-camp input[type="date"],
+.filtru-camp select {
+    font-family: inherit;
+    font-size: 0.95rem;
+    padding: 6px 8px;
+    border: 2px solid var(--mov-inchis);
+    border-radius: 6px;
+    background-color: var(--alb);
+    color: var(--text-inchis);
+}
+
+.filtre-avansate {
+    margin-top: 12px;
+}
+
+.filtre-avansate summary {
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 0.95rem;
+    color: var(--mov-deschis);
+    display: inline-block;
+    padding: 4px 10px;
+    border: 1px solid var(--mov-deschis);
+    border-radius: 6px;
+}
+
+.filtre-avansate[open] summary {
+    margin-bottom: 12px;
+    background-color: var(--mov-inchis);
+}
+
+.erori-formular-generale {
+    background-color: var(--msg-error-bg);
+    border: 2px solid var(--msg-error-fg);
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+}
+
+.erori-camp {
+    margin-top: 2px;
+}
+
+.eroare-camp {
+    color: var(--msg-error-fg);
+    background-color: var(--msg-error-bg);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem; 
+    font-weight: bold;
+}
+
+.filtru-actiuni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.btn-filtrare {
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: bold;
+    padding: 6px 16px;
+    border-radius: 6px;
+    border: 2px solid var(--mov-inchis);
+    background-color: var(--mov-inchis);
+    color: var(--mov-deschis);
+    cursor: pointer;
+}
+
+.btn-filtrare:hover {
+    background-color: var(--text-inchis);
+    color: var(--alb);
+}
+
 /* Responsive */
 @media (max-width: 760px) {
+    .grid-col-2,
+    .grid-col-3 {
+        grid-template-columns: 1fr;
+    }
+
     .detalii-produs-container {
         grid-template-columns: 1fr;
     }

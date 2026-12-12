@@ -20,123 +20,85 @@
         <h1>Produse</h1>
     {% endif %}
 
-    <div class="bara-sortare">
-        <span class="sort-titlu">Sortează după:</span>
-        {% for item in linkuri_sortare %}
-            <div class="grup-sortare">
-                <span>{{ item.eticheta }}:</span>
-                <a  href="{{ item.url_asc }}"
-                    class="btn-sort-dir{% if item.activ_asc %} btn-sort-activ{% endif %}"
-                    title="Sortare ascendentă după {{ item.eticheta }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" class="sort-svg" stroke-width="4">
-                            <path d="m4 12 1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8z"/>
-                        </svg>
-                </a>
-                <a  href="{{ item.url_desc }}"
-                    class="btn-sort-dir{% if item.activ_desc %} btn-sort-activ{% endif %}"
-                    title="Sortare descendentă după {{ item.eticheta }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" class="sort-svg" stroke-width="4">
-                            <path d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z"/>
-                        </svg>
-                </a>
-            </div>
-        {% endfor %}
-        {% if coloana_activa or eroare_sortare or taguri_active %}
-            <a href="{{ request.path }}" class="btn-resetare">Resetează</a>
-        {% endif %}
+    <div id="zona-dinamica" data-base-url="{{ request.path }}">
+        {% include "aplicatie_echip_audio/zona_produse.html" %}
     </div>
 
-    {% if butoane_taguri_active %}
-        <div class="filtru-tag-activ">
-            <span>Taguri active:</span>
-            {% for btn in butoane_taguri_active %}
-                <a href="{{ btn.url }}" class="btn-tag-activ" title="Elimină tagul {{ btn.nume }}">
-                    #{{ btn.nume }} <span class="tag-x">&times;</span>
-                </a>
-            {% endfor %}
-        </div>
-    {% endif %}
+    <script>
+        (function () {
+            const zonaDinamica = document.getElementById("zona-dinamica");
+            const mesajeGlobale = document.getElementById("mesaje-globale");
+            if (!zonaDinamica) return;
 
-    {% if eroare_paginare %}
-        <p><a href="{{ request.path }}" class="btn-resetare">Înapoi la pagina 1</a></p>
-    {% endif %}
+            function incarcaCuFetch(urlDestinatie) {
+                const sep = urlDestinatie.includes("?") ? "&" : "?";
+                const urlFetch = urlDestinatie + sep + "ajax=1";
 
-    {% if pagina %}
-        {% if pagina.paginator.count > 0 %}
-            <p class="info-paginare">
-                Se afișează produsele între {{ pagina.start_index }} și {{ pagina.end_index }} din totalul de {{ pagina.paginator.count }} produse.
-            </p>
-            <div class="paginare-bara">
-                {% if pagina.has_previous %}
-                    <a href="{{ url_pagina_anterioara }}" class="btn-paginare">Pag. ant.</a>
-                {% endif %}
-                <span class="paginare-info">Pag. {{ pagina.number }} din {{ pagina.paginator.num_pages }}</span>
-                {% if pagina.has_next %}
-                    <a href="{{ url_pagina_urmatoare }}" class="btn-paginare">Pag. urm.</a>
-                {% endif %}
-            </div>
-        {% endif %}
+                fetch(urlFetch)
+                    .then(function (response) {
+                        return response.text();
+                    })
+                    .then(function (html) {
+                        const containerTemp = document.createElement("div");
+                        containerTemp.innerHTML = html;
 
-        <div class="grid-produse">
-            {% for produs in pagina.object_list %}
-                <div class="chenar-produs{% if produs.este_stoc_limitat %} chenar-stoc-limitat{% elif produs.este_stoc_epuizat %} chenar-stoc-epuizat{% endif %}">
-                    <div class="lista_etichete">
-                        <a href="{% url 'categorie' produs.categorie.nume %}" class="eticheta-categorie" style="background-color: {{ produs.categorie.culoare }};">
-                            {% if produs.categorie.sigla %}
-                                <img src="{{ produs.categorie.sigla.url }}" alt="{{ produs.categorie.nume }}" class="sigla-categorie">
-                            {% endif %}
-                            {{ produs.categorie.nume }}
-                        </a>
-                    </div>
-                    <div class="imagine-container">
-                        {% if produs.poza %}
-                            <img src="{{ produs.poza.url }}" alt="{{ produs.brand.nume }} {{ produs.model }}">
-                        {% else %}
-                            <img src="{% static 'imagini/imagine_indisponibila.png' %}" alt="Imagine indisponibilă">
-                        {% endif %}
-                    </div>
-                    <h2><a href="{{ produs.get_absolute_url }}">{{ produs.brand.nume }} {{ produs.model }}</a></h2>
-                    {% if produs.este_stoc_epuizat %}
-                        <div class="badge-stoc-epuizat">Stoc epuizat</div>
-                    {% elif produs.este_stoc_limitat %}
-                        <div class="badge-stoc-limitat">Stoc limitat! ({{ produs.stoc }} buc.)</div>
-                    {% endif %}
-                    {% if produs.taguri_linkuri %}
-                        <div class="lista-taguri">
-                            {% for tag, url_tag, este_activ in produs.taguri_linkuri %}
-                                <a href="{{ url_tag }}" class="eticheta-tag{% if este_activ %} eticheta-tag-activ{% endif %}">
-                                    #{{ tag }}
-                                </a>
-                            {% endfor %}
-                        </div>
-                    {% endif %}
-                    <div class="footer-chenar">
-                        {% if produs.pret_redus %}
-                            <span class="pret-vechi">{{ produs.pret }} lei</span>
-                            <strong class="pret-nou">{{ produs.pret_redus }} lei</strong>
-                            <span class="badge-reducere">-{{ produs.reducere }}%</span>
-                        {% else %}
-                            <strong class="pret-nou">{{ produs.pret }} lei</strong>
-                        {% endif %}
-                    </div>
-                </div>
-            {% empty %}
-                {% if not taguri_active %}
-                    <p>Nu există produse care să corespundă criteriilor alese.</p>
-                {% endif %}
-            {% endfor %}
-        </div>
+                        const mesajeNoi = containerTemp.querySelector("[data-ajax-mesaje]");
+                        if (mesajeGlobale) {
+                            mesajeGlobale.innerHTML = mesajeNoi ? mesajeNoi.innerHTML : "";
+                        }
+                        if (mesajeNoi) {
+                            mesajeNoi.remove();
+                        }
 
-        {% if pagina.paginator.count > 0 %}
-            <div class="paginare-bara">
-                {% if pagina.has_previous %}
-                    <a href="{{ url_pagina_anterioara }}" class="btn-paginare">Pag. ant.</a>
-                {% endif %}
-                <span class="paginare-info">Pag. {{ pagina.number }} din {{ pagina.paginator.num_pages }}</span>
-                {% if pagina.has_next %}
-                    <a href="{{ url_pagina_urmatoare }}" class="btn-paginare">Pag. urm.</a>
-                {% endif %}
-            </div>
-        {% endif %}
-    {% endif %}
+                        zonaDinamica.innerHTML = containerTemp.innerHTML;
+
+                        const formActualizat = zonaDinamica.querySelector("#formular-filtrare");
+                        const urlCurat = formActualizat ? formActualizat.getAttribute("data-url-curent") : urlDestinatie;
+                        if (urlCurat && window.history && window.history.replaceState) {
+                            window.history.replaceState(null, "", urlCurat);
+                        }
+                    })
+                    .catch(function (err) {
+                        console.error("Eroare la actualizarea produselor:", err);
+                    });
+            }
+
+            zonaDinamica.addEventListener("submit", function (e) {
+                if (e.target && e.target.id === "formular-filtrare") {
+                    e.preventDefault();
+                    const params = new URLSearchParams();
+                    new FormData(e.target).forEach(function (val, key) {
+                        if (typeof val === "string" && val.trim() !== "") {
+                            params.append(key, val.trim());
+                        }
+                    });
+                    const baseUrl = zonaDinamica.getAttribute("data-base-url");
+                    const qs = params.toString();
+                    incarcaCuFetch(qs ? baseUrl + "?" + qs : baseUrl);
+                }
+            });
+
+            zonaDinamica.addEventListener("click", function (e) {
+                const resetBtn = e.target.closest("#btn-resetare-filtre");
+                if (resetBtn) {
+                    e.preventDefault();
+                    const confirma = confirm("Ești sigur că vrei să resetezi toate filtrele? Vei pierde filtrele aplicate.");
+                    if (confirma) {
+                        const baseUrl = zonaDinamica.getAttribute("data-base-url");
+                        incarcaCuFetch(baseUrl);
+                    }
+                    return;
+                }
+
+                const ajaxLink = e.target.closest("a[data-ajax-link]");
+                if (ajaxLink) {
+                    e.preventDefault();
+                    const href = ajaxLink.getAttribute("href");
+                    const baseUrl = zonaDinamica.getAttribute("data-base-url");
+                    const urlComplet = href.startsWith("?") ? baseUrl + href : href;
+                    incarcaCuFetch(urlComplet);
+                }
+            });
+        })();
+    </script>
 {% endblock %}
